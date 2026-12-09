@@ -4,6 +4,11 @@ import com.example.mongo.entity.Student;
 import com.example.mongo.mapper.StudentMapper;
 import com.example.mongo.util.MongoUtil;
 import com.mongodb.client.MongoCollection;
+import com.mongodb.client.model.Filters;
+import com.mongodb.client.model.Sorts;
+import com.mongodb.client.model.Updates;
+import com.mongodb.client.result.DeleteResult;
+import com.mongodb.client.result.UpdateResult;
 import org.bson.Document;
 import org.bson.types.ObjectId;
 
@@ -65,8 +70,11 @@ public class StudentRepository {
         // 3. insertOne put the new "_id" into the document. Read it:   document.getObjectId("_id")
         // 4. Save it in the student as TEXT:   student.setId(... .toHexString())
         // 5. Return the student.
-
-        return student;     // TEMPORARY - nothing is saved yet
+        Document document = StudentMapper.toDocument(student);
+        collection.insertOne(document);
+        ObjectId id = document.getObjectId("_id");
+        student.setId(id.toHexString());
+        return student;
     }
 
     /**
@@ -78,8 +86,18 @@ public class StudentRepository {
         // 1. If id is null or not ObjectId.isValid(id), return null.
         // 2. Find the document:   collection.find(Filters.eq("_id", new ObjectId(id))).first()
         // 3. If it is null, return null. Otherwise return StudentMapper.fromDocument(document).
-
-        return null;        // TEMPORARY
+        if(id == null || !ObjectId.isValid(id)){
+            return null;
+        }
+        else{
+            Document doc = collection.find(Filters.eq("_id", new ObjectId(id))).first();
+            if(doc == null){
+                return null;
+            }
+            else{
+                return StudentMapper.fromDocument(doc);
+            }
+        }
     }
 
     /**
@@ -90,8 +108,12 @@ public class StudentRepository {
         // TODO:
         // 1. Get the documents:   collection.find().sort(Sorts.ascending("_id")).into(new ArrayList<>())
         // 2. Turn each Document into a Student (StudentMapper.fromDocument) in a new list, and return it.
-
-        return new ArrayList<>();   // TEMPORARY
+        List<Document> documents = collection.find().sort(Sorts.ascending("_id")).into(new ArrayList<>());
+        List<Student> students = new ArrayList<>();
+        for(Document document : documents){
+            students.add(StudentMapper.fromDocument(document));
+        }
+        return students;
     }
 
     /**
@@ -104,8 +126,17 @@ public class StudentRepository {
         // 2. Replace:  collection.replaceOne(Filters.eq("_id", new ObjectId(student.getId())), StudentMapper.toDocument(student))
         // 3. The result tells how many documents matched:   result.getMatchedCount()
         //    0 -> return null.   Otherwise return the student.
-
-        return student;     // TEMPORARY - nothing is changed yet
+        if (student.getId() == null || !ObjectId.isValid(student.getId())) {
+            return null;
+        }
+        UpdateResult result = collection.replaceOne(
+                Filters.eq("_id", new ObjectId(student.getId())),
+                StudentMapper.toDocument(student)
+        );
+        if (result.getMatchedCount() == 0) {
+            return null;
+        }
+        return student;
     }
 
     /**
@@ -117,8 +148,13 @@ public class StudentRepository {
         // 1. If id is null or not valid, return false.
         // 2. collection.deleteOne(Filters.eq("_id", new ObjectId(id)))   -> result.getDeletedCount()
         // 3. Return true when the count is more than 0.
-
-        return false;       // TEMPORARY
+        if (id == null || !ObjectId.isValid(id)) {
+            return false;
+        }
+        DeleteResult result = collection.deleteOne(
+                Filters.eq("_id", new ObjectId(id))
+        );
+        return result.getDeletedCount() > 0;
     }
 
     // =====================================================================================
@@ -131,8 +167,14 @@ public class StudentRepository {
      */
     public List<Student> findByAgeGreaterThan(int age) {
         // TODO
-
-        return new ArrayList<>();   // TEMPORARY
+        List<Document> documents = collection.find(Filters.gt("age", age))
+                .sort(Sorts.ascending("_id"))
+                .into(new ArrayList<>());
+        List<Student> students = new ArrayList<>();
+        for (Document document : documents) {
+            students.add(StudentMapper.fromDocument(document));
+        }
+        return students;
     }
 
     /**
@@ -142,8 +184,14 @@ public class StudentRepository {
      */
     public List<Student> findByCity(String city) {
         // TODO
-
-        return new ArrayList<>();   // TEMPORARY
+        List<Document> documents = collection.find(Filters.eq("address.city", city))
+                .sort(Sorts.ascending("_id"))
+                .into(new ArrayList<>());
+        List<Student> students = new ArrayList<>();
+        for (Document document : documents) {
+            students.add(StudentMapper.fromDocument(document));
+        }
+        return students;
     }
 
     /**
@@ -155,7 +203,13 @@ public class StudentRepository {
      */
     public boolean addTag(String id, String tag) {
         // TODO
-
-        return false;       // TEMPORARY
+        if (id == null || !ObjectId.isValid(id)) {
+            return false;
+        }
+        UpdateResult result = collection.updateOne(
+                Filters.eq("_id", new ObjectId(id)),
+                Updates.addToSet("tags", tag)
+        );
+        return result.getModifiedCount() > 0;
     }
 }
